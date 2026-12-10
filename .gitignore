@@ -1,0 +1,11 @@
+/target
+/archive
+/scripts
+*.ko
+*.o
+*.mod
+*.mod.c
+*.cmd
+*.order
+*.symvers
+.module-common.o

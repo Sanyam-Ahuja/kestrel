@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Kestrel Agent
+Comment=Refresh-rate switching and audio-reactive keyboard lighting
+Exec=/usr/local/bin/kestrelctl agent
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

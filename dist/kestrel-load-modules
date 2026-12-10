@@ -1,0 +1,14 @@
+#!/bin/sh
+# Load Kestrel's small firmware modules: omen_rgb (keyboard lighting) and
+# omen_power (CPU power limits). DKMS/installed copies first, then a
+# per-kernel prebuilt copy (image-based distros without DKMS).
+# Stock drivers Kestrel depends on (fans, platform profile, CPU sensor).
+modprobe hp_wmi 2>/dev/null
+modprobe k10temp 2>/dev/null || modprobe coretemp 2>/dev/null
+for m in omen_rgb omen_power; do
+    modprobe "$m" 2>/dev/null && continue
+    ko=/var/lib/kestrel/kmod/$(uname -r)/$m.ko
+    [ -f "$ko" ] && insmod "$ko" && continue
+    lsmod | grep -q "^$m " || echo "kestrel: $m not available for $(uname -r)" >&2
+done
+exit 0

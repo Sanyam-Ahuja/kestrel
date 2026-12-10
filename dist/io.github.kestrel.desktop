@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kestrel
+GenericName=Laptop Control
+Comment=Fans, power modes, GPU and keyboard lighting
+Exec=/usr/local/bin/kestrel
+Icon=io.github.kestrel
+Categories=System;Settings;HardwareSettings;
+Keywords=fan;power;battery;gpu;rgb;keyboard;omen;
+StartupNotify=true

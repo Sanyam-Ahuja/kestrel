@@ -1,0 +1,27 @@
+[Unit]
+Description=Kestrel laptop control daemon (fans, power modes, keyboard lighting)
+Documentation=https://github.com/Sanyam-Ahuja/kestrel
+After=dbus.service
+# Kestrel provides the power-profiles API itself.
+Conflicts=power-profiles-daemon.service tuned-ppd.service tuned.service
+
+[Service]
+Type=dbus
+BusName=io.github.kestrel.Daemon
+ExecStartPre=-/usr/local/libexec/kestrel-load-modules
+ExecStart=/usr/local/bin/kestreld
+# Fail safe: whatever happened, leave the fans at full speed.
+ExecStopPost=/bin/sh -c 'for h in /sys/class/hwmon/hwmon*; do [ "$(cat $h/name)" = hp ] && echo 0 > $h/pwm1_enable; done; true'
+Restart=always
+RestartSec=2
+# The fan loop pings the watchdog every second.
+WatchdogSec=10
+NotifyAccess=main
+ProtectSystem=strict
+ReadWritePaths=/etc/kestrel /etc/udev/rules.d
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
