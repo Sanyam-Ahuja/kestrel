@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Installed by Kestrel: GNOME's quick-settings "Power Settings" and battery
+# entries launch this desktop ID, so they open Kestrel instead of the
+# GNOME Settings power panel. Remove this file to restore the default.
+Type=Application
+Name=Power
+Comment=Fans, power modes, GPU and keyboard lighting (Kestrel)
+Exec=/usr/local/bin/kestrel
+Icon=io.github.kestrel
+NoDisplay=true
+OnlyShowIn=GNOME;Unity;
+StartupNotify=true

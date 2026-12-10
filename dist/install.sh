@@ -14,6 +14,9 @@ install -Dm644 dist/io.github.kestrel.conf /etc/dbus-1/system.d/io.github.kestre
 install -Dm644 dist/kestreld.service /etc/systemd/system/kestreld.service
 install -Dm644 dist/kestrel-agent.desktop /etc/xdg/autostart/kestrel-agent.desktop
 install -Dm644 dist/io.github.kestrel.desktop /usr/local/share/applications/io.github.kestrel.desktop
+# GNOME's quick settings open "gnome-power-panel.desktop" for power: point it at
+# Kestrel (/usr/local/share takes precedence over /usr/share).
+install -Dm644 dist/gnome-power-panel.desktop /usr/local/share/applications/gnome-power-panel.desktop
 install -Dm644 dist/io.github.kestrel.svg /usr/local/share/icons/hicolor/scalable/apps/io.github.kestrel.svg
 gtk-update-icon-cache -q /usr/local/share/icons/hicolor 2>/dev/null || true
 mkdir -p /etc/kestrel
@@ -55,6 +58,8 @@ fi
 echo "== replacing other power-profile services"
 for s in tuned-ppd.service tuned.service power-profiles-daemon.service; do
     systemctl disable --now "$s" >/dev/null 2>&1 || true
+    # Mask so updates or presets can't bring a competing power manager back.
+    systemctl mask "$s" >/dev/null 2>&1 || true
 done
 sleep 1
 /usr/local/bin/kestrelctl status || true
