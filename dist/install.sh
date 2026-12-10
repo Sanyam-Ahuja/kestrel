@@ -27,7 +27,7 @@ for m in omen-rgb omen-power; do
     mod=$(echo $m | tr - _)
     if command -v dkms >/dev/null 2>&1; then
         rm -rf /usr/src/$m-$VER && cp -r kmod/$m /usr/src/$m-$VER
-        dkms remove $m/$VER --all >/dev/null 2>&1 || true
+        dkms remove -m $m --all >/dev/null 2>&1 || true   # older versions too
         dkms install $m/$VER || echo "warning: DKMS build of $m failed"
     elif [ -d /lib/modules/$KV/build ]; then
         make -C kmod/$m KDIR=/lib/modules/$KV/build >/dev/null
