@@ -19,6 +19,19 @@ install -Dm644 dist/io.github.kestrel.desktop /usr/local/share/applications/io.g
 install -Dm644 dist/gnome-power-panel.desktop /usr/local/share/applications/gnome-power-panel.desktop
 install -Dm644 dist/io.github.kestrel.svg /usr/local/share/icons/hicolor/scalable/apps/io.github.kestrel.svg
 gtk-update-icon-cache -q /usr/local/share/icons/hicolor 2>/dev/null || true
+
+echo "== on-screen display"
+# The OMEN key needs no mapping: hp-wmi already reports it as KEY_PROG2, and
+# the session agent binds that to open Kestrel. Remove the wrong 0.1.x rule.
+rm -f /etc/udev/hwdb.d/90-kestrel-omen-key.hwdb
+install -Dm644 dist/gnome-extension/kestrel-osd@kestrel.github.io/icons/kestrel-fan-symbolic.svg /usr/local/share/icons/hicolor/scalable/status/kestrel-fan-symbolic.svg
+gtk-update-icon-cache -q /usr/local/share/icons/hicolor 2>/dev/null || true
+# GNOME only lets its own extensions use the volume-style pop-up.
+rm -rf /usr/local/share/gnome-shell/extensions/kestrel-osd@kestrel.github.io
+cp -r dist/gnome-extension/kestrel-osd@kestrel.github.io /usr/local/share/gnome-shell/extensions/ 2>/dev/null || {
+    mkdir -p /usr/local/share/gnome-shell/extensions
+    cp -r dist/gnome-extension/kestrel-osd@kestrel.github.io /usr/local/share/gnome-shell/extensions/
+}
 mkdir -p /etc/kestrel
 
 echo "== firmware modules (keyboard lighting, CPU power limits)"

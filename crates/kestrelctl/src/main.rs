@@ -1,6 +1,8 @@
 //! kestrelctl - command line control for kestreld.
 
 mod agent;
+mod fan;
+mod shortcuts;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
@@ -43,6 +45,49 @@ enum Cmd {
     Gpu { mode: String },
     /// Session agent: refresh-rate switching and audio-reactive lighting.
     Agent,
+    /// Fans, both together: `up`/`down` step 10 % (manual), `auto` returns to
+    /// the profile's curves, `set <percent>`, or no action to show the speed.
+    Fan {
+        #[command(subcommand)]
+        cmd: Option<FanArg>,
+        /// Also show an on-screen pop-up (what the keyboard shortcuts use).
+        #[arg(long)]
+        osd: bool,
+    },
+    /// Keyboard shortcuts for the fans (GNOME): install or remove.
+    Shortcuts {
+        #[command(subcommand)]
+        cmd: ShortcutsCmd,
+    },
+}
+
+#[derive(Subcommand)]
+enum FanArg {
+    /// Both fans 10 % faster (switches to manual control).
+    Up,
+    /// Both fans 10 % slower (switches to manual control).
+    Down,
+    /// Hand the fans back to the active profile's curves.
+    Auto,
+    /// Hold both fans at a percentage.
+    Set { percent: f64 },
+}
+
+#[derive(Subcommand)]
+enum ShortcutsCmd {
+    /// Add the shortcuts (defaults: Fn+Alt+Up, Fn+Alt+Down, Fn+Alt+R).
+    Install {
+        /// GNOME accelerator for "faster", e.g. "<Alt>Page_Up".
+        #[arg(long)]
+        up: Option<String>,
+        #[arg(long)]
+        down: Option<String>,
+        /// Accelerator for "back to the profile", e.g. "<Alt>r".
+        #[arg(long)]
+        reset: Option<String>,
+    },
+    /// Remove Kestrel's shortcuts (your other shortcuts are kept).
+    Remove,
 }
 
 #[derive(Subcommand)]
@@ -103,6 +148,13 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     if let Cmd::Agent = cli.cmd {
         return agent::run().await;
+    }
+    // Shortcuts only touch the desktop's settings, not the daemon.
+    if let Cmd::Shortcuts { cmd } = cli.cmd {
+        return match cmd {
+            ShortcutsCmd::Install { up, down, reset } => shortcuts::install(&shortcuts::defaults(up, down, reset)),
+            ShortcutsCmd::Remove => shortcuts::remove(),
+        };
     }
     let conn = zbus::Connection::system().await?;
     let d = DaemonProxy::new(&conn).await.context("is kestreld running?")?;
@@ -211,7 +263,17 @@ async fn main() -> Result<()> {
             };
             println!("{}", d.set_gpu_mux(v).await?);
         }
-        Cmd::Agent => unreachable!(),
+        Cmd::Fan { cmd, osd } => {
+            let c = match cmd {
+                Some(FanArg::Up) => fan::FanCmd::Up,
+                Some(FanArg::Down) => fan::FanCmd::Down,
+                Some(FanArg::Auto) => fan::FanCmd::Auto,
+                Some(FanArg::Set { percent }) => fan::FanCmd::Set(percent),
+                None => fan::FanCmd::Show,
+            };
+            fan::run(&d, c, osd).await?;
+        }
+        Cmd::Agent | Cmd::Shortcuts { .. } => unreachable!(),
     }
     Ok(())
 }

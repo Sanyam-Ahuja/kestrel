@@ -194,6 +194,7 @@ pub async fn run() -> Result<()> {
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
     eprintln!("agent: running");
+    crate::shortcuts::first_run_setup();
 
     // Apply the current profile's refresh rate on start.
     let profiles: Vec<Value> = serde_json::from_str(&daemon.profiles().await?)?;

@@ -26,3 +26,9 @@ echo "Fans are at full speed until reboot. WARNING: after a reboot the firmware'
 echo "automatic fan mode takes over, which on some OMEN boards (e.g. 8BCD) lets"
 echo "the CPU get very hot. Log out and back in to undo the HDMI/dGPU change."
 echo "Per-user file left in place: ~/.config/systemd/user/gnome-remote-desktop.service.d/kestrel-igpu.conf"
+
+# The GNOME pop-up extension and its icon.
+rm -f /etc/udev/hwdb.d/90-kestrel-omen-key.hwdb
+rm -f /usr/local/share/icons/hicolor/scalable/status/kestrel-fan-symbolic.svg
+rm -rf /usr/local/share/gnome-shell/extensions/kestrel-osd@kestrel.github.io
+echo "Run 'kestrelctl shortcuts remove' as your user to drop the keyboard shortcuts."

@@ -758,7 +758,7 @@ dependencies = [
 
 [[package]]
 name = "kestrel-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "log",
@@ -769,7 +769,7 @@ dependencies = [
 
 [[package]]
 name = "kestrel-gui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-channel",
  "gtk4",
@@ -782,7 +782,7 @@ dependencies = [
 
 [[package]]
 name = "kestrelctl"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -796,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "kestreld"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "env_logger",

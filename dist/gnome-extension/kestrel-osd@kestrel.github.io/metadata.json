@@ -1,0 +1,8 @@
+{
+  "uuid": "kestrel-osd@kestrel.github.io",
+  "name": "Kestrel OSD",
+  "description": "Shows Kestrel's fan speed changes in GNOME's on-screen display, like the volume keys do.",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "url": "https://github.com/Sanyam-Ahuja/kestrel",
+  "version": 1
+}

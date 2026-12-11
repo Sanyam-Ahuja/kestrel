@@ -22,6 +22,18 @@ Everything is detected at runtime, so features your model doesn't expose are hid
 - **dGPU sleep**: the NVIDIA GPU powers off completely when unused. Games and CUDA still wake it. GNOME Remote Desktop uses the NVIDIA GPU on AC and the iGPU on battery. HDMI (wired to the dGPU) can be toggled; this applies after logging out.
 - **GPU mode** (hybrid or discrete MUX), applied on reboot.
 
+## Keyboard shortcuts (GNOME)
+
+Set up automatically at your first login after installing (change them in Settings → Keyboard → Custom Shortcuts, or `kestrelctl shortcuts install|remove`):
+
+| Keys | Does |
+|---|---|
+| **Fn+Alt+↑ / Fn+Alt+↓** | Both fans 10 % faster / slower (manual). Arrives as Alt+↑ / Alt+↓: the Fn key never reaches Linux. |
+| **Fn+Alt+R** | Fans back to the active mode's curves |
+| **OMEN key** | Opens Kestrel (the key arrives as `KEY_PROG2` through `hp-wmi`) |
+
+Each change shows GNOME's own volume-style pop-up, through the small **Kestrel OSD** GNOME Shell extension that the installer adds (GNOME only lets its extensions use that pop-up). Emergency temperature limits still force full speed in manual mode.
+
 ## How it works
 
 | Part | What it does |
@@ -78,6 +90,8 @@ kestrelctl rgb static ff0000 00ff00 0000ff ffffff   # right middle left wasd
 kestrelctl rgb wave --wasd ffffff
 kestrelctl rgb audio
 kestrelctl gpu hybrid|discrete
+kestrelctl fan up|down|auto       # both fans together, 10 % steps
+kestrelctl fan set 60             # hold both fans at 60 %
 ```
 
 ## Safety notes
