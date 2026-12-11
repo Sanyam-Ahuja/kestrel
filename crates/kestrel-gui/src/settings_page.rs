@@ -62,8 +62,13 @@ pub fn build(ctx: &Rc<Ctx>) -> gtk::Widget {
     let pl_min = adw::SpinRow::with_range(0.0, 100.0, 5.0);
     pl_min.set_title("Drop custom battery power limits below (%)");
     pl_min.set_subtitle("Protects you from a sudden shutdown at low charge");
+    let floor_sw = adw::SwitchRow::builder()
+        .title("Safe manual fan speed")
+        .subtitle("A manual speed (Fn+Alt+↑/↓, quick settings) is a minimum: the mode's curve can still raise the fans when a chip heats up")
+        .build();
     safety.add(&em_cpu);
     safety.add(&em_gpu);
+    safety.add(&floor_sw);
     safety.add(&pl_min);
     page.add(&safety);
 
@@ -88,6 +93,7 @@ pub fn build(ctx: &Rc<Ctx>) -> gtk::Widget {
         let (auto_sw, ac_def, bat_def, delay) = (auto_sw.clone(), ac_def.clone(), bat_def.clone(), delay.clone());
         let (ac_slots, bat_slots) = (ac_slots.clone(), bat_slots.clone());
         let (em_cpu, em_gpu, pl_min) = (em_cpu.clone(), em_gpu.clone(), pl_min.clone());
+        let floor_sw = floor_sw.clone();
         ctx.on_data(move |ctx| {
             let Some(s) = ctx.settings.borrow().clone() else { return };
             filling.set(true);
@@ -108,6 +114,7 @@ pub fn build(ctx: &Rc<Ctx>) -> gtk::Widget {
             em_cpu.set_value(s.emergency_cpu_c as f64);
             em_gpu.set_value(s.emergency_gpu_c as f64);
             pl_min.set_value(s.pl_min_battery_percent as f64);
+            floor_sw.set_active(s.manual_fans_floor);
             filling.set(false);
         });
     }
@@ -138,6 +145,14 @@ pub fn build(ctx: &Rc<Ctx>) -> gtk::Widget {
         auto_sw.connect_active_notify(move |r| {
             if !f.get() {
                 patch("auto_switch", json!(r.is_active()));
+            }
+        });
+    }
+    {
+        let f = filling.clone();
+        floor_sw.connect_active_notify(move |r| {
+            if !f.get() {
+                patch("manual_fans_floor", json!(r.is_active()));
             }
         });
     }

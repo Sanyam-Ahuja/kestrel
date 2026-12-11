@@ -145,6 +145,10 @@ impl Shared {
             }
             _ => st.settings.manual = Some(id.to_string()), // e.g. Turbo on battery
         }
+        // Choosing a mode by hand also hands the fans back to its curves.
+        if origin != Origin::Auto && st.manual_fans.take().is_some() {
+            st.last_pwm = None;
+        }
         // A deliberate choice cancels a pending battery switch and any hold.
         if origin != Origin::Auto {
             st.battery_since = None;

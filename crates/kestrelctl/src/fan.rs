@@ -19,6 +19,7 @@ pub enum FanCmd {
     Auto,
     Set(f64),
     Show,
+    FullToggle,
 }
 
 pub async fn run(d: &DaemonProxy<'_>, cmd: FanCmd, osd: bool) -> Result<()> {
@@ -49,6 +50,16 @@ pub async fn run(d: &DaemonProxy<'_>, cmd: FanCmd, osd: bool) -> Result<()> {
             None
         }
         FanCmd::Show => manual,
+        FanCmd::FullToggle => {
+            // Full speed on, or (if already full) back to the mode's curves.
+            if manual.is_some_and(|m| m >= 100.0) {
+                d.set_manual_fans(false, 0.0, 0.0).await?;
+                None
+            } else {
+                d.set_manual_fans(true, 100.0, 100.0).await?;
+                Some(100.0)
+            }
+        }
     };
 
     let (summary, body) = describe(&s, shown);
@@ -59,6 +70,7 @@ pub async fn run(d: &DaemonProxy<'_>, cmd: FanCmd, osd: bool) -> Result<()> {
         // extension), else a notification.
         let level = shown.unwrap_or_else(|| current_pct(&s)) / 100.0;
         let label = match shown {
+            Some(p) if p >= 100.0 => "Fans full speed".to_string(),
             Some(p) => format!("Fans {p:.0}%"),
             None => "Fans automatic".to_string(),
         };
@@ -104,13 +116,19 @@ fn describe(s: &Value, manual: Option<f64>) -> (String, String) {
 /// GNOME's on-screen display (the volume pop-up), through the Kestrel OSD
 /// extension, which is the only way GNOME lets a non-shell program use it.
 async fn osd_overlay(label: &str, level: f64) -> Result<()> {
+    show_osd("kestrel-fan-symbolic", label, level).await
+}
+
+/// Show a pop-up in GNOME's on-screen display: `level` 0..1 draws the bar,
+/// a negative level hides it. Used by every Kestrel shortcut.
+pub async fn show_osd(icon: &str, label: &str, level: f64) -> Result<()> {
     let conn = zbus::Connection::session().await?;
     conn.call_method(
         Some("io.github.kestrel.Osd"),
         "/io/github/kestrel/Osd",
         Some("io.github.kestrel.Osd"),
         "Show",
-        &("kestrel-fan-symbolic", label, level.clamp(0.0, 1.0)),
+        &(icon, label, if level < 0.0 { -1.0 } else { level.min(1.0) }),
     )
     .await?;
     Ok(())

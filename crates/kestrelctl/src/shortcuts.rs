@@ -26,6 +26,9 @@ pub fn defaults(up: Option<String>, down: Option<String>, reset: Option<String>)
         Binding { id: "kestrel-fan-up", name: "Kestrel: fans faster", args: "fan --osd up", accel: up.unwrap_or_else(|| "<Alt>Up".into()) },
         Binding { id: "kestrel-fan-down", name: "Kestrel: fans slower", args: "fan --osd down", accel: down.unwrap_or_else(|| "<Alt>Down".into()) },
         Binding { id: "kestrel-fan-auto", name: "Kestrel: fans back to the profile", args: "fan --osd auto", accel: reset.unwrap_or_else(|| "<Alt>r".into()) },
+        Binding { id: "kestrel-mode-next", name: "Kestrel: next power mode", args: "mode --osd next", accel: "<Alt>m".into() },
+        Binding { id: "kestrel-fan-max", name: "Kestrel: full fan speed on/off", args: "fan --osd max", accel: "<Alt>f".into() },
+        Binding { id: "kestrel-kbd-cycle", name: "Kestrel: keyboard light level", args: "kbd --osd cycle", accel: "<Alt>k".into() },
         // The OMEN key: hp-wmi reports it as KEY_PROG2 (XF86Launch2) on "HP WMI hotkeys".
         Binding { id: "kestrel-open", name: "Kestrel: open (OMEN key)", args: "/usr/bin/env gtk-launch io.github.kestrel", accel: "XF86Launch2".into() },
     ]
@@ -102,14 +105,28 @@ pub fn first_run_setup() {
     else {
         return;
     };
+    // The marker lists the shortcut ids already added once. New releases add
+    // only new ones; anything the user changed or removed stays that way.
     let marker = dir.join("kestrel").join("shortcuts-installed");
-    if marker.exists() {
+    let done: Vec<String> = std::fs::read_to_string(&marker)
+        .map(|s| s.lines().map(str::to_string).collect())
+        .unwrap_or_default();
+    // Version-1 markers just said "1": that set was the first four.
+    let done: Vec<String> = if done == ["1"] {
+        ["kestrel-fan-up", "kestrel-fan-down", "kestrel-fan-auto", "kestrel-open"].map(String::from).to_vec()
+    } else {
+        done
+    };
+    let new: Vec<Binding> = defaults(None, None, None).into_iter().filter(|b| !done.iter().any(|d| d == b.id)).collect();
+    if new.is_empty() {
         return;
     }
-    match install(&defaults(None, None, None)) {
+    match install(&new) {
         Ok(()) => {
+            let mut all = done;
+            all.extend(new.iter().map(|b| b.id.to_string()));
             let _ = std::fs::create_dir_all(marker.parent().unwrap_or(&dir));
-            let _ = std::fs::write(&marker, "1\n");
+            let _ = std::fs::write(&marker, all.join("\n") + "\n");
         }
         Err(e) => eprintln!("agent: shortcuts not installed: {e:#}"),
     }

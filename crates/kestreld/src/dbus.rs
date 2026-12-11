@@ -44,6 +44,7 @@ impl Daemon {
                 "gpu_unreadable": st.gpu_failed,
                 "fan_duty": st.duty,
                 "manual_fans": st.manual_fans,
+                "manual_fans_floor": st.settings.manual_fans_floor,
                 "emergency_c": [st.settings.emergency_cpu_c, st.settings.emergency_gpu_c],
                 "keyboard": st.last_frame.map(|f| f.iter().map(|c| c.hex()).collect::<Vec<_>>()),
                 "slots": st.settings.slots(st.on_ac),

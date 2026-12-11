@@ -30,9 +30,14 @@ Set up automatically at your first login after installing (change them in Settin
 |---|---|
 | **Fn+Alt+↑ / Fn+Alt+↓** | Both fans 10 % faster / slower (manual). Arrives as Alt+↑ / Alt+↓: the Fn key never reaches Linux. |
 | **Fn+Alt+R** | Fans back to the active mode's curves |
+| **Fn+Alt+F** | Full fan speed on / off |
+| **Fn+Alt+M** | Next power mode (the three your GNOME power menu shows for AC or battery) |
+| **Fn+Alt+K** | Keyboard light: off → 25 → 50 → 75 → 100 % |
 | **OMEN key** | Opens Kestrel (the key arrives as `KEY_PROG2` through `hp-wmi`) |
 
-Each change shows GNOME's own volume-style pop-up, through the small **Kestrel OSD** GNOME Shell extension that the installer adds (GNOME only lets its extensions use that pop-up). Emergency temperature limits still force full speed in manual mode.
+Each change shows GNOME's own volume-style pop-up, through the small **Kestrel** GNOME Shell extension that the installer adds (GNOME only lets its extensions use that pop-up). The same extension adds a **Quick Settings tile** (top-right menu): current mode and fan speed, the three modes, a fan slider, full speed, back to automatic, a keyboard-light slider and *Open Kestrel*.
+
+**Manual fan speed is safe by default**: it acts as a minimum, so the mode's curve can still raise the fans if a chip heats up (turn this off in Settings → Safety). Manual control also ends by itself when the laptop wakes from sleep, when you plug in or unplug, when you pick a mode, and when the daemon restarts. Emergency temperature limits always force full speed.
 
 ## How it works
 
@@ -92,6 +97,9 @@ kestrelctl rgb audio
 kestrelctl gpu hybrid|discrete
 kestrelctl fan up|down|auto       # both fans together, 10 % steps
 kestrelctl fan set 60             # hold both fans at 60 %
+kestrelctl fan max                # full speed on / off
+kestrelctl mode next|prev         # cycle the three power modes
+kestrelctl kbd cycle|up|down|toggle   # keyboard light
 ```
 
 ## Safety notes

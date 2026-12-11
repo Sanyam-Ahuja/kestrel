@@ -17,9 +17,22 @@ pub async fn control_loop(sh: Arc<Shared>) {
     let mut tick: u64 = 0;
     let mut interval = tokio::time::interval(Duration::from_secs(1));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut last_wall = std::time::SystemTime::now();
     loop {
         interval.tick().await;
         tick += 1;
+        // The loop ticks every second; a wall-clock jump means the laptop
+        // slept. Manual fan speed was for the session before: hand the fans
+        // back to the mode's curves.
+        let wall = std::time::SystemTime::now();
+        if wall.duration_since(last_wall).is_ok_and(|d| d > Duration::from_secs(20)) {
+            let mut st = sh.lock();
+            if st.manual_fans.take().is_some() {
+                info!("resumed from sleep: fans back to the mode's curves");
+                st.last_pwm = None;
+            }
+        }
+        last_wall = wall;
         reprobe_critical(&sh, tick);
         power_source(&sh);
         gpu_poll(&sh, tick).await;
@@ -102,6 +115,8 @@ fn power_source(sh: &Shared) {
         if on_ac != st.on_ac {
             st.on_ac = on_ac;
             st.settings.manual = None; // a temporary override ends with the source
+            st.manual_fans = None; // and so does manual fan speed
+            st.last_pwm = None;
             changed_to = Some(on_ac);
             st.battery_since = if on_ac { None } else { Some(Instant::now()) };
             if st.hw.power_limits.is_some() {
@@ -188,7 +203,15 @@ fn fans(sh: &Shared) {
         // Manual dials: applied immediately, but the emergency limits still
         // force full speed (also when the GPU is awake but unreadable).
         let hot = cpu >= ec as f32 || gpu.is_some_and(|g| g >= eg as f32);
-        duty = if hot { [100.0, 100.0] } else { manual };
+        duty = if hot {
+            [100.0, 100.0]
+        } else if st.settings.manual_fans_floor {
+            // Safe manual: the manual speed is a floor, the curve may go higher.
+            let target = profile.fans.targets(cpu, gpu, ec, eg);
+            [manual[0].max(target[0]), manual[1].max(target[1])]
+        } else {
+            manual
+        };
     } else {
         let target = profile.fans.targets(cpu, gpu, ec, eg);
         for i in 0..2 {

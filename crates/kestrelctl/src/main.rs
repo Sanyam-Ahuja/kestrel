@@ -2,6 +2,7 @@
 
 mod agent;
 mod fan;
+mod quick;
 mod shortcuts;
 
 use anyhow::{Context, Result, bail};
@@ -54,6 +55,21 @@ enum Cmd {
         #[arg(long)]
         osd: bool,
     },
+    /// Power mode: `next` / `prev` cycle the three modes for the current
+    /// power source (what GNOME's power menu shows).
+    Mode {
+        #[command(subcommand)]
+        cmd: ModeArg,
+        #[arg(long)]
+        osd: bool,
+    },
+    /// Keyboard backlight: `cycle` (off → 25 → 50 → 75 → 100 %), `up`, `down`, `toggle`.
+    Kbd {
+        #[command(subcommand)]
+        cmd: KbdArg,
+        #[arg(long)]
+        osd: bool,
+    },
     /// Keyboard shortcuts for the fans (GNOME): install or remove.
     Shortcuts {
         #[command(subcommand)]
@@ -71,6 +87,22 @@ enum FanArg {
     Auto,
     /// Hold both fans at a percentage.
     Set { percent: f64 },
+    /// Full speed on; run again to hand the fans back to the mode.
+    Max,
+}
+
+#[derive(Subcommand)]
+enum ModeArg {
+    Next,
+    Prev,
+}
+
+#[derive(Subcommand)]
+enum KbdArg {
+    Cycle,
+    Up,
+    Down,
+    Toggle,
 }
 
 #[derive(Subcommand)]
@@ -269,9 +301,20 @@ async fn main() -> Result<()> {
                 Some(FanArg::Down) => fan::FanCmd::Down,
                 Some(FanArg::Auto) => fan::FanCmd::Auto,
                 Some(FanArg::Set { percent }) => fan::FanCmd::Set(percent),
+                Some(FanArg::Max) => fan::FanCmd::FullToggle,
                 None => fan::FanCmd::Show,
             };
             fan::run(&d, c, osd).await?;
+        }
+        Cmd::Mode { cmd, osd } => quick::cycle_mode(&d, matches!(cmd, ModeArg::Next), osd).await?,
+        Cmd::Kbd { cmd, osd } => {
+            let c = match cmd {
+                KbdArg::Cycle => quick::Kbd::Cycle,
+                KbdArg::Up => quick::Kbd::Up,
+                KbdArg::Down => quick::Kbd::Down,
+                KbdArg::Toggle => quick::Kbd::Toggle,
+            };
+            quick::keyboard(&d, c, osd).await?;
         }
         Cmd::Agent | Cmd::Shortcuts { .. } => unreachable!(),
     }

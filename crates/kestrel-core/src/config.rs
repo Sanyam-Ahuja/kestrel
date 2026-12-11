@@ -33,6 +33,10 @@ pub struct Settings {
     /// Below this battery percentage custom battery power limits are
     /// dropped back to the firmware default.
     pub pl_min_battery_percent: u8,
+    /// Manual fan speed (keyboard shortcuts, Fans tab) is a minimum: the
+    /// mode's curve can still raise the fans when a chip heats up. Off means
+    /// the fans hold exactly the manual speed until an emergency limit.
+    pub manual_fans_floor: bool,
     pub lighting: Lighting,
     /// User profiles and edited copies of built-ins (same id overrides).
     pub profiles: Vec<Profile>,
@@ -51,6 +55,7 @@ impl Default for Settings {
             emergency_cpu_c: 92,
             emergency_gpu_c: 85,
             pl_min_battery_percent: 20,
+            manual_fans_floor: true,
             lighting: Lighting::default(),
             profiles: vec![],
         }
