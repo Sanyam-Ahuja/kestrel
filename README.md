@@ -25,6 +25,7 @@ Everything is detected at runtime, so features your model doesn't expose are hid
   - GNOME Remote Desktop is kept off the dGPU (EGL, GLX, CUDA and Vulkan) unless you are on AC in a mode that keeps the dGPU available.
 
   HDMI (wired to the dGPU) can be toggled; this applies after logging out.
+- **GPU watchdog**: in modes that keep the dGPU asleep, a notification names any app that wakes it (via the kernel's runtime-PM trace, so every route is caught), with **Allow** or **Keep on iGPU**. "Keep on iGPU" adds a Flatpak override or a per-user launcher copy that hides NVIDIA's drivers from that app. Review or undo your choices in Settings.
 - **GPU mode** (hybrid or discrete MUX), applied on reboot.
 
 ## Keyboard shortcuts (GNOME)

@@ -19,6 +19,9 @@ pub trait Daemon {
     fn set_gpu_mux(&self, value: &str) -> zbus::Result<String>;
     fn set_hdmi(&self, allow: bool) -> zbus::Result<String>;
     fn set_manual_fans(&self, enabled: bool, cpu: f64, gpu: f64) -> zbus::Result<()>;
+    fn gpu_app_decision(&self, key: &str, decision: &str) -> zbus::Result<()>;
+    #[zbus(signal)]
+    fn gpu_wake(&self, key: String, comm: String, pid: i32) -> zbus::Result<()>;
     #[zbus(signal)]
     fn profile_changed(&self, id: String, refresh_hz: u32, on_ac: bool) -> zbus::Result<()>;
 }

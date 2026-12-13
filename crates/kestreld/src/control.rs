@@ -76,6 +76,7 @@ async fn gpu_poll(sh: &Shared, tick: u64) {
         let due = just_woke || st.gpu_failed || (busy && tick % 2 == 0) || idle_due;
         if due {
             st.gpu_poll_inflight = true;
+            st.gpu_query_at = Some(Instant::now());
         }
         (st.hw.clone(), due)
     };

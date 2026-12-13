@@ -1,6 +1,7 @@
 //! kestrelctl - command line control for kestreld.
 
 mod agent;
+mod gpu_notify;
 mod fan;
 mod quick;
 mod shortcuts;

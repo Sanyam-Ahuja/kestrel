@@ -240,6 +240,12 @@ pub async fn run() -> Result<()> {
     let mut want_igpu = rdp_wants_igpu(&daemon, on_ac, &active).await;
     let mut rdp_done = rdp_gpu(want_igpu);
     let mut changes = daemon.receive_profile_changed().await?;
+    // GPU watchdog notifications.
+    let notifier = crate::gpu_notify::NotificationsProxy::new(&session).await?;
+    let mut gpu_wakes = daemon.receive_gpu_wake().await?;
+    let mut actions = notifier.receive_action_invoked().await?;
+    let mut closed = notifier.receive_notification_closed().await?;
+    let mut pending = crate::gpu_notify::Pending::default();
     let mut audio: Option<(Child, Arc<AtomicBool>)> = None;
     let mut check = tokio::time::interval(Duration::from_secs(2));
     loop {
@@ -258,6 +264,21 @@ pub async fn run() -> Result<()> {
                             eprintln!("agent: refresh: {e:#}");
                         }
                     }
+                }
+            }
+            Some(sig) = gpu_wakes.next() => {
+                if let Ok(a) = sig.args() {
+                    pending.show(&notifier, &a.key, &a.comm).await;
+                }
+            }
+            Some(sig) = actions.next() => {
+                if let Ok(a) = sig.args() {
+                    pending.action(&notifier, &daemon, a.id, &a.action_key).await;
+                }
+            }
+            Some(sig) = closed.next() => {
+                if let Ok(a) = sig.args() {
+                    pending.closed(a.id);
                 }
             }
             _ = check.tick() => {

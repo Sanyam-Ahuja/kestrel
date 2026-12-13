@@ -249,5 +249,74 @@ pub fn build(ctx: &Rc<Ctx>) -> gtk::Widget {
         });
     }
 
+    page.add(&gpu_watch_group(ctx));
     page.upcast()
+}
+
+/// GPU watchdog: on/off plus the apps you allowed or moved to the iGPU.
+fn gpu_watch_group(ctx: &Rc<Ctx>) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title("GPU watchdog")
+        .description("In modes that keep the NVIDIA GPU asleep, Kestrel tells you which app wakes it, so you can allow it or keep it on the integrated GPU.")
+        .build();
+    let sw = adw::SwitchRow::builder().title("Notify when an app wakes the NVIDIA GPU").build();
+    group.add(&sw);
+    let filling = Rc::new(Cell::new(true));
+    {
+        let f = filling.clone();
+        sw.connect_active_notify(move |r| {
+            if !f.get() {
+                patch("gpu_watch", json!(r.is_active()));
+            }
+        });
+    }
+    let rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::default();
+    let last: Rc<RefCell<(Vec<String>, Vec<String>)>> = Rc::default();
+    let g = group.clone();
+    ctx.on_data(move |ctx| {
+        let Some(s) = ctx.settings.borrow().clone() else { return };
+        filling.set(true);
+        sw.set_active(s.gpu_watch);
+        filling.set(false);
+        let now = (s.gpu_allowed.clone(), s.gpu_igpu_apps.clone());
+        if *last.borrow() == now {
+            return;
+        }
+        *last.borrow_mut() = now;
+        for r in rows.borrow_mut().drain(..) {
+            g.remove(&r);
+        }
+        let entries = s
+            .gpu_allowed
+            .iter()
+            .map(|k| (k.clone(), false))
+            .chain(s.gpu_igpu_apps.iter().map(|k| (k.clone(), true)));
+        for (key, igpu) in entries {
+            let name = kestrel_core::apps::display_name(&key);
+            let row = adw::ActionRow::builder()
+                .title(&name)
+                .subtitle(if igpu { "Kept on the integrated GPU" } else { "Allowed to use the NVIDIA GPU" })
+                .build();
+            let undo = gtk::Button::builder()
+                .icon_name("edit-undo-symbolic")
+                .tooltip_text(if igpu { "Let it use the NVIDIA GPU again" } else { "Ask again next time" })
+                .valign(gtk::Align::Center)
+                .css_classes(["flat"])
+                .build();
+            undo.connect_clicked(move |_| {
+                if igpu {
+                    if let Err(e) = kestrel_core::apps::unforce_igpu(&key) {
+                        with_ctx(|ctx| ctx.toast(&e.to_string()));
+                        return;
+                    }
+                }
+                let key = key.clone();
+                with_ctx(|ctx| act(ctx, Some("Removed".into()), move |d| async move { d.gpu_app_decision(&key, "forget").await }));
+            });
+            row.add_suffix(&undo);
+            g.add(&row);
+            rows.borrow_mut().push(row);
+        }
+    });
+    group
 }

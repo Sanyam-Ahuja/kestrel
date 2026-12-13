@@ -4,6 +4,7 @@
 mod control;
 mod dbus;
 mod gpu_sleep;
+mod gpu_watch;
 mod notify;
 mod state;
 
@@ -72,6 +73,7 @@ async fn main() -> Result<()> {
     tokio::spawn(control::lighting_loop(sh.clone()));
     tokio::spawn(emit_signals(conn.clone(), sh.clone()));
     tokio::spawn(watch_holders(conn.clone(), sh.clone()));
+    tokio::spawn(gpu_watch::run(sh.clone()));
 
     let mut term = signal(SignalKind::terminate())?;
     let mut int = signal(SignalKind::interrupt())?;
@@ -119,7 +121,15 @@ async fn emit_signals(conn: zbus::Connection, sh: Arc<Shared>) {
             Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
             Err(_) => return,
         };
-        let Event::ProfileChanged { id, refresh_hz, on_ac } = ev;
+        let (id, refresh_hz, on_ac) = match ev {
+            Event::ProfileChanged { id, refresh_hz, on_ac } => (id, refresh_hz, on_ac),
+            Event::GpuWake { key, comm, pid } => {
+                if let Ok(r) = conn.object_server().interface::<_, Daemon>(OBJECT_PATH).await {
+                    let _ = Daemon::gpu_wake(r.signal_emitter(), &key, &comm, pid).await;
+                }
+                continue;
+            }
+        };
         let os = conn.object_server();
         if let Ok(r) = os.interface::<_, Daemon>(OBJECT_PATH).await {
             let _ = Daemon::profile_changed(r.signal_emitter(), &id, refresh_hz, on_ac).await;

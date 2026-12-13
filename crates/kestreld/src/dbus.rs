@@ -240,6 +240,31 @@ impl Daemon {
         Ok("GPU mode changed. Reboot to apply.".into())
     }
 
+    /// Record the user's answer to a GPU watchdog notification:
+    /// "allow" (never ask again), "igpu" (app was moved to the iGPU) or
+    /// "forget" (remove from both lists).
+    fn gpu_app_decision(&self, key: String, decision: String) -> fdo::Result<()> {
+        if key.is_empty() || key.len() > 512 || !key.contains(':') {
+            return Err(err("invalid app"));
+        }
+        let mut st = self.sh.lock();
+        let s = &mut st.settings;
+        s.gpu_allowed.retain(|k| *k != key);
+        s.gpu_igpu_apps.retain(|k| *k != key);
+        match decision.as_str() {
+            "allow" => s.gpu_allowed.push(key),
+            "igpu" => s.gpu_igpu_apps.push(key),
+            "forget" => {}
+            _ => return Err(err("decision must be allow, igpu or forget")),
+        }
+        self.sh.save(&st);
+        Ok(())
+    }
+
+    /// An app woke the NVIDIA GPU while the active mode keeps it asleep.
+    #[zbus(signal)]
+    pub async fn gpu_wake(e: &SignalEmitter<'_>, key: &str, comm: &str, pid: i32) -> zbus::Result<()>;
+
     #[zbus(signal)]
     pub async fn profile_changed(e: &SignalEmitter<'_>, id: &str, refresh_hz: u32, on_ac: bool) -> zbus::Result<()>;
 }

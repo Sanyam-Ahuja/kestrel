@@ -3,6 +3,7 @@
 //! lighting-only `omen-rgb` module; never touches thermal limits.
 
 pub mod client;
+pub mod apps;
 pub mod config;
 pub mod curve;
 pub mod hw;

@@ -14,6 +14,8 @@ use tokio::sync::broadcast;
 pub enum Event {
     /// Active profile changed (also emitted on power-source change).
     ProfileChanged { id: String, refresh_hz: u32, on_ac: bool },
+    /// An app opened the NVIDIA GPU (or its PCI config) in a sleep mode.
+    GpuWake { key: String, comm: String, pid: i32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +51,8 @@ pub struct State {
     pub gpu_awake_since: Option<Instant>,
     pub gpu_last_poll: Option<Instant>,
     pub gpu_poll_inflight: bool,
+    /// When Kestrel last ran its own GPU query (the watchdog ignores it).
+    pub gpu_query_at: Option<Instant>,
     pub duty: [f32; 2],
     pub last_pwm: Option<[u8; 2]>,
     pub audio_level: f32,
@@ -91,6 +95,7 @@ impl Shared {
                 gpu_awake_since: None,
                 gpu_last_poll: None,
                 gpu_poll_inflight: false,
+                gpu_query_at: None,
                 duty: [100.0, 100.0],
                 last_pwm: None,
                 audio_level: 0.0,

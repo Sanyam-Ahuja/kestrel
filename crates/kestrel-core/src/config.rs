@@ -37,6 +37,12 @@ pub struct Settings {
     /// mode's curve can still raise the fans when a chip heats up. Off means
     /// the fans hold exactly the manual speed until an emergency limit.
     pub manual_fans_floor: bool,
+    /// Notify when an app wakes the NVIDIA GPU in a mode that keeps it asleep.
+    pub gpu_watch: bool,
+    /// App keys allowed to use the NVIDIA GPU without a notification.
+    pub gpu_allowed: Vec<String>,
+    /// App keys Kestrel configured to run on the iGPU.
+    pub gpu_igpu_apps: Vec<String>,
     pub lighting: Lighting,
     /// User profiles and edited copies of built-ins (same id overrides).
     pub profiles: Vec<Profile>,
@@ -56,6 +62,9 @@ impl Default for Settings {
             emergency_gpu_c: 85,
             pl_min_battery_percent: 20,
             manual_fans_floor: true,
+            gpu_watch: true,
+            gpu_allowed: vec![],
+            gpu_igpu_apps: vec![],
             lighting: Lighting::default(),
             profiles: vec![],
         }

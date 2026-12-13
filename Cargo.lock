@@ -802,6 +802,7 @@ dependencies = [
  "env_logger",
  "futures-util",
  "kestrel-core",
+ "libc",
  "log",
  "serde",
  "serde_json",
