@@ -53,6 +53,9 @@ pub struct State {
     pub gpu_poll_inflight: bool,
     /// When Kestrel last ran its own GPU query (the watchdog ignores it).
     pub gpu_query_at: Option<Instant>,
+    /// Consecutive failed GPU queries, and when the next try is allowed.
+    pub gpu_failures: u32,
+    pub gpu_retry_at: Option<Instant>,
     pub duty: [f32; 2],
     pub last_pwm: Option<[u8; 2]>,
     pub audio_level: f32,
@@ -96,6 +99,8 @@ impl Shared {
                 gpu_last_poll: None,
                 gpu_poll_inflight: false,
                 gpu_query_at: None,
+                gpu_failures: 0,
+                gpu_retry_at: None,
                 duty: [100.0, 100.0],
                 last_pwm: None,
                 audio_level: 0.0,

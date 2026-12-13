@@ -19,6 +19,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const PWM_MAX_MODE: &str = "0";
+
+/// PID of a timed-out `nvidia-smi` that hasn't exited yet (0 = none).
+static STUCK_QUERY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 pub const PWM_MANUAL: &str = "1";
 
 #[derive(Debug, Clone)]
@@ -194,6 +197,16 @@ impl Hardware {
         if self.dgpu_pci.is_none() {
             return GpuRead::Absent;
         }
+        // If an earlier query is still stuck in the driver, a new one would
+        // just get stuck too (and each stuck process pins the GPU). Wait for
+        // the old one instead of piling up more.
+        let stuck = STUCK_QUERY.load(std::sync::atomic::Ordering::Relaxed);
+        if stuck != 0 {
+            if Path::new(&format!("/proc/{stuck}")).exists() {
+                return GpuRead::Failed;
+            }
+            STUCK_QUERY.store(0, std::sync::atomic::Ordering::Relaxed);
+        }
         match self.dgpu_state().as_deref() {
             Some("suspended") => return GpuRead::Asleep,
             Some("active" | "resuming" | "suspending" | "unsupported") => {}
@@ -219,8 +232,10 @@ impl Hardware {
                     // A process stuck in the driver may not die promptly:
                     // never block on it here; reap it on a throwaway thread.
                     let _ = child.kill();
+                    STUCK_QUERY.store(child.id(), std::sync::atomic::Ordering::Relaxed);
                     std::thread::spawn(move || {
                         let _ = child.wait();
+                        STUCK_QUERY.store(0, std::sync::atomic::Ordering::Relaxed);
                     });
                     return GpuRead::Failed;
                 }

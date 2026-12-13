@@ -63,6 +63,8 @@ async fn gpu_poll(sh: &Shared, tick: u64) {
         if st.hw.dgpu_asleep() {
             st.gpu = None;
             st.gpu_failed = false;
+            st.gpu_failures = 0;
+            st.gpu_retry_at = None;
             st.gpu_awake_since = None;
             return;
         }
@@ -73,7 +75,10 @@ async fn gpu_poll(sh: &Shared, tick: u64) {
         st.gpu_awake_since.get_or_insert_with(Instant::now);
         let busy = st.gpu.as_ref().map(|g| g.util_pct > 0.0 || g.power_w > 10.0).unwrap_or(false);
         let idle_due = st.gpu_last_poll.map(|t| t.elapsed() >= Duration::from_secs(8)).unwrap_or(true);
-        let due = just_woke || st.gpu_failed || (busy && tick % 2 == 0) || idle_due;
+        // After failures, back off (10 s, 20 s, 40 s … 10 min) instead of
+        // hammering a driver that may be hung.
+        let retry_ok = st.gpu_retry_at.is_none_or(|t| Instant::now() >= t);
+        let due = retry_ok && (just_woke || st.gpu_failed || (busy && tick % 2 == 0) || idle_due);
         if due {
             st.gpu_poll_inflight = true;
             st.gpu_query_at = Some(Instant::now());
@@ -94,11 +99,17 @@ async fn gpu_poll(sh: &Shared, tick: u64) {
         GpuRead::Ok(t) => {
             st.gpu = Some(t);
             st.gpu_failed = false;
+            st.gpu_failures = 0;
+            st.gpu_retry_at = None;
         }
         GpuRead::Failed => {
+            st.gpu_failures = st.gpu_failures.saturating_add(1);
+            let backoff = Duration::from_secs((10u64 << st.gpu_failures.min(6)).min(600));
+            st.gpu_retry_at = Some(Instant::now() + backoff);
             if !st.gpu_failed {
-                warn!("GPU awake but unreadable; treating it as hot");
+                warn!("GPU awake but unreadable (NVIDIA driver hung?); treating it as hot");
             }
+            warn!("GPU query failed {} time(s); next try in {}s", st.gpu_failures, backoff.as_secs());
             st.gpu_failed = true;
         }
         GpuRead::Asleep | GpuRead::Absent => {
