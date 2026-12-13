@@ -346,6 +346,12 @@ thread_local! {
 }
 
 fn main() -> glib::ExitCode {
+    // GTK's default Vulkan renderer opens every GPU, which keeps the NVIDIA
+    // dGPU awake; the GL renderer only touches the GPU driving the display.
+    if std::env::var_os("GSK_RENDERER").is_none() {
+        // SAFETY: first thing in main, before any other thread exists.
+        unsafe { std::env::set_var("GSK_RENDERER", "ngl") };
+    }
     let mut flags = gtk::gio::ApplicationFlags::empty();
     if std::env::var_os("KESTREL_SCREENSHOT").is_some() {
         flags |= gtk::gio::ApplicationFlags::NON_UNIQUE; // debug tour runs beside a normal window

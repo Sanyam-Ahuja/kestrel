@@ -89,11 +89,27 @@ fn grd_dropin() -> Option<std::path::PathBuf> {
     Some(std::path::Path::new(&home).join(".config/systemd/user/gnome-remote-desktop.service.d/kestrel-igpu.conf"))
 }
 
-const GRD_IGPU: &str = "# Managed by Kestrel: on battery, keep GNOME Remote Desktop on the iGPU so the dGPU can sleep.\n\
-[Service]\n\
-Environment=__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json\n\
-Environment=CUDA_VISIBLE_DEVICES=\n\
-Environment=__NV_PRIME_RENDER_OFFLOAD=0\n";
+/// Drop-in that keeps GNOME Remote Desktop entirely off the NVIDIA GPU:
+/// EGL, GLX, CUDA and (the one that actually woke the dGPU) Vulkan.
+fn grd_igpu_conf() -> String {
+    let mut icds: Vec<String> = std::fs::read_dir("/usr/share/vulkan/icd.d")
+        .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    icds.retain(|p| p.ends_with(".json") && !p.contains("nvidia"));
+    icds.sort();
+    let mut s = String::from(
+        "# Managed by Kestrel: keep GNOME Remote Desktop on the iGPU so the dGPU can sleep.\n[Service]\n\
+         Environment=__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json\n\
+         Environment=__GLX_VENDOR_LIBRARY_NAME=mesa\n\
+         Environment=CUDA_VISIBLE_DEVICES=\n\
+         Environment=__NV_PRIME_RENDER_OFFLOAD=0\n\
+         Environment=VK_LOADER_DRIVERS_DISABLE=*nvidia*\n",
+    );
+    if !icds.is_empty() {
+        s += &format!("Environment=VK_DRIVER_FILES={}\n", icds.join(":"));
+    }
+    s
+}
 
 fn rdp_session_active() -> bool {
     Command::new("ss")
@@ -103,11 +119,13 @@ fn rdp_session_active() -> bool {
         .unwrap_or(false)
 }
 
-/// Returns true when the desired state is in place (false = deferred).
-fn rdp_gpu(on_ac: bool) -> bool {
+/// Put Remote Desktop on the iGPU or the NVIDIA GPU. Returns true when the
+/// desired state is in place (false = deferred because a session is live).
+fn rdp_gpu(want_igpu: bool) -> bool {
     let Some(path) = grd_dropin() else { return true };
-    let want_igpu = !on_ac;
-    if path.exists() == want_igpu {
+    let want = want_igpu.then(grd_igpu_conf);
+    let have = std::fs::read_to_string(&path).ok();
+    if have == want {
         return true;
     }
     let running = Command::new("systemctl")
@@ -118,10 +136,9 @@ fn rdp_gpu(on_ac: bool) -> bool {
     if running && rdp_session_active() {
         return false; // never cut a live remote session; retry later
     }
-    let res = if want_igpu {
-        std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, GRD_IGPU))
-    } else {
-        std::fs::remove_file(&path)
+    let res = match &want {
+        Some(conf) => path.parent().map(std::fs::create_dir_all).unwrap_or(Ok(())).and_then(|_| std::fs::write(&path, conf)),
+        None => std::fs::remove_file(&path),
     };
     if let Err(e) = res {
         eprintln!("agent: rdp drop-in: {e}");
@@ -133,6 +150,19 @@ fn rdp_gpu(on_ac: bool) -> bool {
     }
     eprintln!("agent: remote desktop now on the {}", if want_igpu { "iGPU" } else { "NVIDIA GPU" });
     true
+}
+
+/// Remote Desktop may use the NVIDIA GPU only on AC power *and* in a mode
+/// that keeps the dGPU available; otherwise it stays on the iGPU.
+async fn rdp_wants_igpu(daemon: &DaemonProxy<'_>, on_ac: bool, active: &str) -> bool {
+    if !on_ac {
+        return true;
+    }
+    let profiles: Vec<Value> = match daemon.profiles().await {
+        Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
+        Err(_) => return true,
+    };
+    profiles.iter().find(|p| p["id"] == active).map(|p| p["dgpu"] != "on").unwrap_or(true)
 }
 
 /// Capture desktop audio and stream a smoothed 0..1 level to the daemon.
@@ -206,7 +236,9 @@ pub async fn run() -> Result<()> {
     }
 
     let mut on_ac = st["on_ac"].as_bool().unwrap_or(true);
-    let mut rdp_done = rdp_gpu(on_ac);
+    let mut active = st["active"].as_str().unwrap_or("").to_string();
+    let mut want_igpu = rdp_wants_igpu(&daemon, on_ac, &active).await;
+    let mut rdp_done = rdp_gpu(want_igpu);
     let mut changes = daemon.receive_profile_changed().await?;
     let mut audio: Option<(Child, Arc<AtomicBool>)> = None;
     let mut check = tokio::time::interval(Duration::from_secs(2));
@@ -214,9 +246,12 @@ pub async fn run() -> Result<()> {
         tokio::select! {
             Some(sig) = changes.next() => {
                 if let Ok(a) = sig.args() {
-                    if a.on_ac != on_ac {
-                        on_ac = a.on_ac;
-                        rdp_done = rdp_gpu(on_ac);
+                    on_ac = a.on_ac;
+                    active = a.id.to_string();
+                    let w = rdp_wants_igpu(&daemon, on_ac, &active).await;
+                    if w != want_igpu || !rdp_done {
+                        want_igpu = w;
+                        rdp_done = rdp_gpu(want_igpu);
                     }
                     if a.refresh_hz > 0 {
                         if let Err(e) = set_refresh(&session, a.refresh_hz).await {
@@ -227,7 +262,7 @@ pub async fn run() -> Result<()> {
             }
             _ = check.tick() => {
                 if !rdp_done {
-                    rdp_done = rdp_gpu(on_ac);
+                    rdp_done = rdp_gpu(want_igpu);
                 }
                 // Run audio capture only while the audio effect is selected.
                 let want = match daemon.settings().await {

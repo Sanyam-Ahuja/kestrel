@@ -17,6 +17,8 @@ install -Dm644 dist/io.github.kestrel.desktop /usr/local/share/applications/io.g
 # GNOME's quick settings open "gnome-power-panel.desktop" for power: point it at
 # Kestrel (/usr/local/share takes precedence over /usr/share).
 install -Dm644 dist/gnome-power-panel.desktop /usr/local/share/applications/gnome-power-panel.desktop
+# Desktop (GTK 4) apps render on the iGPU so the NVIDIA GPU can power off.
+install -Dm644 dist/60-kestrel-igpu.conf /etc/environment.d/60-kestrel-igpu.conf
 install -Dm644 dist/io.github.kestrel.svg /usr/local/share/icons/hicolor/scalable/apps/io.github.kestrel.svg
 gtk-update-icon-cache -q /usr/local/share/icons/hicolor 2>/dev/null || true
 

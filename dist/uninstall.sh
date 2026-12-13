@@ -4,7 +4,7 @@ set -eu
 systemctl disable --now kestreld.service || true
 rm -f /usr/local/bin/kestreld /usr/local/bin/kestrelctl /usr/local/bin/kestrel /usr/local/libexec/kestrel-load-modules \
       /etc/dbus-1/system.d/io.github.kestrel.conf /etc/systemd/system/kestreld.service \
-      /etc/xdg/autostart/kestrel-agent.desktop /usr/local/share/applications/gnome-power-panel.desktop /usr/local/share/applications/io.github.kestrel.desktop /usr/local/share/icons/hicolor/scalable/apps/io.github.kestrel.svg
+      /etc/xdg/autostart/kestrel-agent.desktop /usr/local/share/applications/gnome-power-panel.desktop /etc/environment.d/60-kestrel-igpu.conf /usr/local/share/applications/io.github.kestrel.desktop /usr/local/share/icons/hicolor/scalable/apps/io.github.kestrel.svg
 VER=$(cat "$(dirname "$0")/VERSION" 2>/dev/null || echo 0.1.0)
 for m in omen-rgb omen-power; do
     command -v dkms >/dev/null 2>&1 && dkms remove $m/$VER --all 2>/dev/null || true

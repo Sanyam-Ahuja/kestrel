@@ -19,7 +19,12 @@ Everything is detected at runtime, so features your model doesn't expose are hid
 - **Automatic switching**: AC mode when plugged in, battery mode after a delay you choose. Picking a mode yourself (for example Turbo on battery) wins until the power source changes.
 - **GNOME / KDE power menu**: Kestrel provides the standard power-profiles API. The menu's three buttons map to three modes you choose, separately for AC and for battery.
 - **Keyboard lighting**: 4 zones (right, middle, left, **WASD**) with static, breathing, colour cycle, wave, temperature and music-reactive effects. WASD can keep its own colour.
-- **dGPU sleep**: the NVIDIA GPU powers off completely when unused. Games and CUDA still wake it. GNOME Remote Desktop uses the NVIDIA GPU on AC and the iGPU on battery. HDMI (wired to the dGPU) can be toggled; this applies after logging out.
+- **dGPU sleep**: the NVIDIA GPU powers off completely when unused, and games and CUDA/AI workloads still wake it on demand. Three things make this work:
+  - GNOME's compositor ignores the dGPU.
+  - Desktop GTK 4 apps render with OpenGL on the iGPU (`GSK_RENDERER=ngl` via `/etc/environment.d`), because GTK's default Vulkan renderer opens every GPU and keeps the dGPU awake.
+  - GNOME Remote Desktop is kept off the dGPU (EGL, GLX, CUDA and Vulkan) unless you are on AC in a mode that keeps the dGPU available.
+
+  HDMI (wired to the dGPU) can be toggled; this applies after logging out.
 - **GPU mode** (hybrid or discrete MUX), applied on reboot.
 
 ## Keyboard shortcuts (GNOME)
