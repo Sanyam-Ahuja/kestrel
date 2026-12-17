@@ -58,7 +58,7 @@ done
 rm -rf /usr/local/src/kestrel && mkdir -p /usr/local/src/kestrel
 for m in omen-rgb omen-power; do
     mkdir -p /usr/local/src/kestrel/$m
-    cp kmod/$m/*.c kmod/$m/Makefile /usr/local/src/kestrel/$m/
+    cp kmod/$m/$(echo $m | tr - _).c kmod/$m/Makefile /usr/local/src/kestrel/$m/
 done
 mkdir -p /var/lib/kestrel/kmod
 command -v dkms >/dev/null 2>&1 || echo "note: no DKMS - Kestrel rebuilds its modules automatically after kernel updates (needs kernel-devel)"

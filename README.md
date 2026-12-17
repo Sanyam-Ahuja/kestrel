@@ -62,8 +62,8 @@ Fans, platform profile and the GPU MUX use the **stock** `hp-wmi` driver (recent
 Release tarball (x86_64):
 
 ```sh
-tar xf kestrel-0.3.0-x86_64.tar.gz
-cd kestrel-0.3.0-x86_64
+tar xf kestrel-0.3.1-x86_64.tar.gz
+cd kestrel-0.3.1-x86_64
 sudo ./install.sh
 ```
 
