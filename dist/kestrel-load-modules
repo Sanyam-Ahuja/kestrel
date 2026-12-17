@@ -1,14 +1,54 @@
 #!/bin/sh
 # Load Kestrel's small firmware modules: omen_rgb (keyboard lighting) and
-# omen_power (CPU power limits). DKMS/installed copies first, then a
-# per-kernel prebuilt copy (image-based distros without DKMS).
+# omen_power (CPU power limits).
+#   1. DKMS/installed copies (modprobe)
+#   2. a per-kernel build in /var/lib/kestrel/kmod/<kernel>/
+#   3. if neither exists for the running kernel (e.g. after a kernel update
+#      on a distro without DKMS, like Fedora Silverblue), build it now from
+#      /usr/local/src/kestrel/<module> - takes a few seconds, once per kernel.
+KV=$(uname -r)
+LIB=/var/lib/kestrel/kmod
+SRC=/usr/local/src/kestrel
+
 # Stock drivers Kestrel depends on (fans, platform profile, CPU sensor).
 modprobe hp_wmi 2>/dev/null
 modprobe k10temp 2>/dev/null || modprobe coretemp 2>/dev/null
-for m in omen_rgb omen_power; do
-    modprobe "$m" 2>/dev/null && continue
-    ko=/var/lib/kestrel/kmod/$(uname -r)/$m.ko
+
+build() { # $1 = omen-rgb | omen-power
+    m=$1; mod=$(echo "$m" | tr - _)
+    [ -d "$SRC/$m" ] || return 1
+    if [ ! -d "/lib/modules/$KV/build" ]; then
+        echo "kestrel: no kernel headers for $KV (install kernel-devel); cannot build $mod" >&2
+        return 1
+    fi
+    tmp=$(mktemp -d) || return 1
+    cp -r "$SRC/$m/." "$tmp/"
+    if make -C "$tmp" KDIR="/lib/modules/$KV/build" >"$tmp/build.log" 2>&1; then
+        install -Dm644 "$tmp/$mod.ko" "$LIB/$KV/$mod.ko"
+        command -v chcon >/dev/null 2>&1 && chcon -t modules_object_t "$LIB/$KV/$mod.ko" 2>/dev/null
+        echo "kestrel: built $mod for $KV"
+        rm -rf "$tmp"
+        return 0
+    fi
+    echo "kestrel: building $mod for $KV failed:" >&2
+    tail -n 15 "$tmp/build.log" >&2
+    rm -rf "$tmp"
+    return 1
+}
+
+for m in omen-rgb omen-power; do
+    mod=$(echo "$m" | tr - _)
+    lsmod | grep -q "^$mod " && continue
+    modprobe "$mod" 2>/dev/null && continue
+    ko=$LIB/$KV/$mod.ko
+    [ -f "$ko" ] || build "$m"
     [ -f "$ko" ] && insmod "$ko" && continue
-    lsmod | grep -q "^$m " || echo "kestrel: $m not available for $(uname -r)" >&2
+    echo "kestrel: $mod not available for $KV" >&2
 done
+
+# Drop builds for kernels that are no longer installed.
+for d in "$LIB"/*/; do
+    k=$(basename "$d")
+    [ -d "/lib/modules/$k" ] || rm -rf "$d"
+done 2>/dev/null
 exit 0

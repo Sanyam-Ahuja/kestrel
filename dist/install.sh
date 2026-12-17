@@ -53,7 +53,15 @@ for m in omen-rgb omen-power; do
         echo "warning: cannot build $m for $KV (no DKMS or kernel headers); feature disabled"
     fi
 done
-command -v dkms >/dev/null 2>&1 || echo "note: no DKMS - rerun install.sh after kernel updates"
+# Keep the module sources so kestreld can rebuild them for new kernels by
+# itself at start-up (needed on distros without DKMS, e.g. Silverblue).
+rm -rf /usr/local/src/kestrel && mkdir -p /usr/local/src/kestrel
+for m in omen-rgb omen-power; do
+    mkdir -p /usr/local/src/kestrel/$m
+    cp kmod/$m/*.c kmod/$m/Makefile /usr/local/src/kestrel/$m/
+done
+mkdir -p /var/lib/kestrel/kmod
+command -v dkms >/dev/null 2>&1 || echo "note: no DKMS - Kestrel rebuilds its modules automatically after kernel updates (needs kernel-devel)"
 
 # SELinux (Fedora etc.): kernel modules must carry modules_object_t to load.
 if command -v chcon >/dev/null 2>&1 && [ -d /var/lib/kestrel/kmod ]; then

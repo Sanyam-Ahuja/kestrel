@@ -14,7 +14,7 @@ done
 rm -f /etc/udev/rules.d/61-kestrel-dgpu-sleep.rules
 udevadm control --reload 2>/dev/null || true
 rmmod omen_power omen_rgb 2>/dev/null || true
-rm -rf /var/lib/kestrel
+rm -rf /var/lib/kestrel /usr/local/src/kestrel
 systemctl daemon-reload
 # Hand power management back to the distro default, if installed.
 for s in tuned.service tuned-ppd.service power-profiles-daemon.service; do
